@@ -6,6 +6,7 @@
 //   page.html : the page code (ArtifactData collection "files", doc "index.html", field "text")
 //   app.css   : the page type's stylesheet (Artifact read path "artifact-type/app.css")
 //   data_dir  : one <dataset id>.json per dataset (the rows of each file in collection "datasets")
+// The PDF stays in Spanish for the floor (Maggie, November 30, 2026); the page online reads in English (window.__LANG = 'es' turns the translation off).
 // Makes: "Reporte Diario de Fabrica - <D mon YYYY>.pdf" (renamed from "Que se movio ayer", Maggie, November 20, 2026)
 //         (Piso, Corte, Accesorios, Telas; no Historial)
 //        "Plan de embarque - <D mon YYYY>.pdf" (Plan tab only)
@@ -42,6 +43,7 @@ function harness(tabs, title) {
   const show = JSON.stringify(tabs);
   return `<!doctype html><html class="cds-root" data-density="comfortable"><head><meta charset="utf-8">
 <style>${fs.readFileSync(cssPath, 'utf8')}</style>
+<script>window.__LANG='es';</script>
 <script>window.__DATA__=${JSON.stringify(data)};</script>
 <script>${fs.readFileSync(path.join(toolDir, 'node_modules/d3/dist/d3.min.js'), 'utf8')}</script>${shim}
 <style>
