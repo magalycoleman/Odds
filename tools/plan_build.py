@@ -200,7 +200,9 @@ for r in wip:
     stage = sel(first(c.get('fldyIs7Vjz9OsRN5y')))
     if stage in ('Shipped', 'Packed, waiting to ship'):
         continue
-    if status in ('Booked', 'In Transit', 'Delivered'):  # Booked = shipped (Maggie, November 30, 2026)
+    # Shipped = an invoice in the Invoices tab, Exported Date filled (DUCA / shipping documents) or In Transit / Delivered (Maggie, November 30, 2026).
+    # If the pull has no Exported Date column, Booked counts as shipped instead.
+    if c.get('flduTPPgffd883YgF') or c.get('fld9cFxbjBVyi0pg7') or status in ('In Transit', 'Delivered') or ('flduTPPgffd883YgF' not in c and status == 'Booked'):
         continue
     maru = d(c.get('fldHnMdIBYDEdxBX0'))
     xf = d(c.get('fldODhCKQl5k1d4I8'))

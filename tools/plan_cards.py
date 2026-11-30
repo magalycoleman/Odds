@@ -15,7 +15,7 @@ Delivered, with these fields (list_records_for_table result saved as is):
   fldujXkQZ3rTpnkMW Retail Big & Tall, fldtBonLC7PnNXVNS Qty Cut, fldTd7d18LxkNhZsA Box Ship Mode,
   fldjF68L6yTefCfTo Warehouse, fldKAUSZOspkDi49t Pattern Ready (Patterns), fldcPhYah75C4ZK5z CPS,
   fldsB9ttH3VmAJ8ig Complejidad (Matrix), flddo9WdbVdgCPyze Hilo (Matrix), fld4Lny4PyEU6sSHt Key (Matrix),
-  fldyIs7Vjz9OsRN5y Stage, fldH8umxRFCfP6Iio PO Status
+  fldyIs7Vjz9OsRN5y Stage, fldH8umxRFCfP6Iio PO Status, flduTPPgffd883YgF Exported Date, fld9cFxbjBVyi0pg7 Invoices (link to the Invoices tab)
 """
 import json, sys, datetime as dt
 
@@ -59,9 +59,10 @@ for r in recs:
     c = r['cellValuesByFieldId']
     if one(c.get('fldyIs7Vjz9OsRN5y')) in ('Shipped', 'Packed, waiting to ship'):
         continue
-    # Booked (shipping booked, invoice made) counts as shipped (Maggie, November 30, 2026: the planning view
-    # shows everything not shipped; 26 Booked POs with an invoice were still showing as late).
-    if one(c.get('fldH8umxRFCfP6Iio')) in ('Booked', 'In Transit', 'Delivered'):
+    # Shipped = an invoice linked in the Invoices tab, Exported Date filled (the day Damary sends the DUCA and shipping documents, from the booking
+    # thread in Maru's email) or PO Status In Transit / Delivered (Maggie, November 30, 2026: the view shows
+    # everything not shipped; 26 POs exported November 13-27 were still showing as late because TBI's WIP said Booked).
+    if c.get('flduTPPgffd883YgF') or c.get('fld9cFxbjBVyi0pg7') or one(c.get('fldH8umxRFCfP6Iio')) in ('In Transit', 'Delivered'):
         continue
     maru, xf = d(c.get('fldHnMdIBYDEdxBX0')), d(c.get('fldODhCKQl5k1d4I8'))
     plan = maru or xf
