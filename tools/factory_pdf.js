@@ -64,7 +64,7 @@ window.addEventListener('load',()=>{
     PL.lines(text).forEach((l) => { const r = document.createElement('div'); r.textContent = l; d.append(r); }); node.append(d); };
   window.__redraw();
   // open every collapsed week and purchase PO, so the PDF shows what the page shows when clicked
-  document.querySelectorAll('.mv-page.part details').forEach(d=>d.open=true);
+  document.querySelectorAll('.mv-page.part details').forEach(d=>d.open=true); document.querySelectorAll('.mv-page.part .pc-pane').forEach(x=>x.hidden=false); document.querySelectorAll('.mv-page.part .pc-tabs').forEach(x=>x.hidden=true);
   setTimeout(()=>{ window.__ready=true; }, 300);
 });
 </script></body></html>`;
