@@ -15,9 +15,9 @@ Delivered, with these fields (list_records_for_table result saved as is):
   fldujXkQZ3rTpnkMW Retail Big & Tall, fldtBonLC7PnNXVNS Qty Cut, fldTd7d18LxkNhZsA Box Ship Mode,
   fldjF68L6yTefCfTo Warehouse, fldKAUSZOspkDi49t Pattern Ready (Patterns), fldcPhYah75C4ZK5z CPS,
   fldsB9ttH3VmAJ8ig Complejidad (Matrix), flddo9WdbVdgCPyze Hilo (Matrix), fld4Lny4PyEU6sSHt Key (Matrix),
-  fldyIs7Vjz9OsRN5y Stage, fldH8umxRFCfP6Iio PO Status, flduTPPgffd883YgF Exported Date, fld9cFxbjBVyi0pg7 Invoices (link to the Invoices tab), fld24OtxDJwjlKYwo Cancelled (Factory)
+  fldyIs7Vjz9OsRN5y Stage, fldH8umxRFCfP6Iio PO Status, flduTPPgffd883YgF Exported Date, fld9cFxbjBVyi0pg7 Invoices (link to the Invoices tab), fld24OtxDJwjlKYwo Cancelled (Factory), fldyvG6vO9P39QzSM Change Log, fldQFYyEfiQLxhvFm EFL Booking #, fldSm2rRsksJ8daKe Booking Cut-off, fldM2HUdnYxtsObWF Sailing Date
 """
-import json, sys, datetime as dt
+import json, sys, re, datetime as dt
 
 src, today = sys.argv[1], dt.date.fromisoformat(sys.argv[2])
 out = sys.argv[3] if len(sys.argv) > 3 else 'out_plan_tarjetas.json'
@@ -64,10 +64,18 @@ for r in recs:
     # everything not shipped; 26 POs exported November 13-27 were still showing as late because TBI's WIP said Booked).
     if c.get('fld24OtxDJwjlKYwo'):  # Cancelled (Factory): Tesla ticks it when a PO line is cancelled (November 26, 2026)
         continue
+    # TBI's factory comment copied into the Change Log can say the PO shipped inside another PO, e.g. PO 095422
+    # "(New Store PO) Shipped in the Bulk PO 093200 ... container SMLU 846628 7" (Maggie, November 30, 2026).
+    if re.search(r'shipped in (the )?bulk po|shipped in container', str(c.get('fldyvG6vO9P39QzSM') or ''), re.I):
+        continue
     if c.get('flduTPPgffd883YgF') or c.get('fld9cFxbjBVyi0pg7') or one(c.get('fldH8umxRFCfP6Iio')) in ('In Transit', 'Delivered'):
         continue
     maru, xf = d(c.get('fldHnMdIBYDEdxBX0')), d(c.get('fldODhCKQl5k1d4I8'))
     plan = maru or xf
+    # Booked = ready, not late (Maggie, November 30, 2026): a PO with an EFL Booking # goes by its Booking Cut-off.
+    booking, cutoff, sailing = (c.get('fldQFYyEfiQLxhvFm') or '').strip(), d(c.get('fldSm2rRsksJ8daKe')), d(c.get('fldM2HUdnYxtsObWF'))
+    if booking and (cutoff or sailing):
+        plan = cutoff or sailing
     if not plan or plan > SUN:
         continue
     comp = one(c.get('fldsB9ttH3VmAJ8ig')).replace(' de ancho', '')
@@ -79,7 +87,9 @@ for r in recs:
         temporada=c.get('fldpdIj32J5qPZbZT') or '', estilo=c.get('fldOmgxSUkAvWsSjl') or '',
         color=one(c.get('fldS2kAkKZtZwOLfy')), cantidad=c.get('fldTh1u7viIjuIP2M') or 0,
         cortado=c.get('fldtBonLC7PnNXVNS'),
-        fecha_plan=plan.isoformat(), fuente='Maru' if maru else 'Ex-factory',
+        fecha_plan=plan.isoformat(), fuente='Booking' if booking and (cutoff or sailing) else ('Maru' if maru else 'Ex-factory'),
+        fecha_maru=maru.isoformat() if maru else '', booking=booking,
+        booking_cutoff=cutoff.isoformat() if cutoff else '', sailing=sailing.isoformat() if sailing else '',
         ex_factory=xf.isoformat() if xf else '',
         dias_embarcar=(xf - today).days if xf else None,
         start_dc=c.get('fldoqvCqeYOq5VTT8') or '', end_dc=c.get('fldD8co79Vsnh4W2d') or '',
