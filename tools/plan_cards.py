@@ -59,6 +59,10 @@ for r in recs:
     c = r['cellValuesByFieldId']
     if one(c.get('fldyIs7Vjz9OsRN5y')) in ('Shipped', 'Packed, waiting to ship'):
         continue
+    # Booked (shipping booked, invoice made) counts as shipped (Maggie, November 30, 2026: the planning view
+    # shows everything not shipped; 26 Booked POs with an invoice were still showing as late).
+    if one(c.get('fldH8umxRFCfP6Iio')) in ('Booked', 'In Transit', 'Delivered'):
+        continue
     maru, xf = d(c.get('fldHnMdIBYDEdxBX0')), d(c.get('fldODhCKQl5k1d4I8'))
     plan = maru or xf
     if not plan or plan > SUN:

@@ -200,6 +200,8 @@ for r in wip:
     stage = sel(first(c.get('fldyIs7Vjz9OsRN5y')))
     if stage in ('Shipped', 'Packed, waiting to ship'):
         continue
+    if status in ('Booked', 'In Transit', 'Delivered'):  # Booked = shipped (Maggie, November 30, 2026)
+        continue
     maru = d(c.get('fldHnMdIBYDEdxBX0'))
     xf = d(c.get('fldODhCKQl5k1d4I8'))
     pdate = maru or xf
