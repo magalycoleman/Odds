@@ -220,7 +220,12 @@ for r in wip:
         tela = 'En planta'; tela_tip = f"{cn} · ya llegó a planta"; cidx = -1
     else:
         tela = 'Sin contenedor'; tela_tip = 'Todavía no tiene contenedor asignado'; cidx = -2
-    ts = trim_status(style, color, start, need_by, c.get('fldTh1u7viIjuIP2M') or 0)
+    # Once the PO has an OF, its trims are assigned to that OF (reserved in SAP), cut or on the floor, so the
+    # free-stock check no longer applies (Maggie, November 30, 2026: JAW Liability in Inspection showed missing trims).
+    if (c.get('fld1yOntZ6nlM6Dv8') or '').strip() or c.get('fldtBonLC7PnNXVNS') or stage:
+        ts = {'estado': 'Asignados', 'tip': 'Accesorios asignados a la OF', 'line_ids': []}
+    else:
+        ts = trim_status(style, color, start, need_by, c.get('fldTh1u7viIjuIP2M') or 0)
     if ts:
         used_lines.update(ts['line_ids'])
     wk = pdate - dt.timedelta(days=pdate.weekday())
