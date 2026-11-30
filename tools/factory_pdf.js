@@ -56,7 +56,7 @@ tr,.mv-card,.fl-st{break-inside:avoid}
 </style></head><body>${fs.readFileSync(pagePath, 'utf8')}
 <script>
 window.addEventListener('load',()=>{
-  const want=${show}, names={hoy:'Piso','corte-tab':'Corte','avios-tab':'Accesorios','telas-tab':'Telas',plan:'Plan de embarque'};
+  const want=${show}, names={hoy:'Producción','semana-tab':'Semana por área','corte-tab':'Corte','avios-tab':'Accesorios','telas-tab':'Telas',plan:'Plan de embarque'};
   document.querySelectorAll('.mv-page').forEach(p=>{ const on=want.includes(p.id); p.hidden=!on; if(on){p.classList.add('part');
     const h=document.createElement('div'); h.className='part-title'; h.textContent=names[p.id]||p.id; p.prepend(h);} });
   // on paper there is no hover: write each pop-up (missing trims, fabric) right under its chip
@@ -74,7 +74,7 @@ window.addEventListener('load',()=>{
   fs.mkdirSync(outDir, { recursive: true });
   const b = await chromium.launch();
   const jobs = [
-    { tabs: ['hoy', 'corte-tab', 'avios-tab', 'telas-tab'], title: 'Reporte Diario de Fábrica', file: `Reporte Diario de Fabrica - ${short}.pdf` },
+    { tabs: ['hoy', 'semana-tab', 'corte-tab', 'avios-tab', 'telas-tab'], title: 'Reporte Diario de Fábrica', file: `Reporte Diario de Fabrica - ${short}.pdf` },
     { tabs: ['plan'], title: 'Plan de embarque', file: `Plan de embarque - ${short}.pdf` },
   ];
   const errors = [];
