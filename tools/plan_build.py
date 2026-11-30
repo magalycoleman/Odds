@@ -202,6 +202,8 @@ for r in wip:
         continue
     # Shipped = an invoice in the Invoices tab, Exported Date filled (DUCA / shipping documents) or In Transit / Delivered (Maggie, November 30, 2026).
     # If the pull has no Exported Date column, Booked counts as shipped instead.
+    if c.get('fld24OtxDJwjlKYwo'):  # Cancelled (Factory) (Maggie, November 26, 2026)
+        continue
     if c.get('flduTPPgffd883YgF') or c.get('fld9cFxbjBVyi0pg7') or status in ('In Transit', 'Delivered') or ('flduTPPgffd883YgF' not in c and status == 'Booked'):
         continue
     maru = d(c.get('fldHnMdIBYDEdxBX0'))
