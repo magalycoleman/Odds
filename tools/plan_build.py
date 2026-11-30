@@ -4,9 +4,9 @@ import json, datetime as dt, collections, re, sys
 TODAY = dt.date.fromisoformat(sys.argv[1]) if len(sys.argv) > 1 else dt.date.today()
 # Plan tab shows only the current month (Maggie, November 14, 2026): POs whose plan date is in this month,
 # plus older POs not shipped yet (they show as late). The shipping plan has everything further out.
-# Changed November 30, 2026 (Maggie): the planning view shows only late POs plus the current week (Monday to
-# Sunday, even when the week runs into next month), so only those POs are built and checked for trims.
-# OF 5910921 (plan date December 4) showed "accesorios sin revisar" because the month cut-off left it out.
+# November 30, 2026 (Maggie): keep the whole month, and also the rest of the current week (Monday to Sunday)
+# when the week runs into next month. OF 5910921 (plan date December 4) showed "accesorios sin revisar"
+# because the month cut-off left it out.
 MONTH_END = (TODAY.replace(day=28) + dt.timedelta(days=4)).replace(day=1) - dt.timedelta(days=1)
 MON = TODAY - dt.timedelta(days=TODAY.weekday())
 WEEK_END = MON + dt.timedelta(days=6)
@@ -202,7 +202,7 @@ for r in wip:
     maru = d(c.get('fldHnMdIBYDEdxBX0'))
     xf = d(c.get('fldODhCKQl5k1d4I8'))
     pdate = maru or xf
-    if not pdate or pdate > WEEK_END:
+    if not pdate or pdate > max(MONTH_END, WEEK_END):
         continue
     style = c.get('fldOmgxSUkAvWsSjl'); color = sel(c.get('fldS2kAkKZtZwOLfy'))
     start = d(c.get('fldoqvCqeYOq5VTT8'))
