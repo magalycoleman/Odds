@@ -4,6 +4,8 @@ import json, datetime as dt, collections, re, sys
 TODAY = dt.date.fromisoformat(sys.argv[1]) if len(sys.argv) > 1 else dt.date.today()
 # Plan tab shows only the current month (Maggie, November 14, 2026): POs whose plan date is in this month,
 # plus older POs not shipped yet (they show as late). The shipping plan has everything further out.
+# Every PO that has an OF is always included, whatever its plan month (Maggie, November 30, 2026: OF 5910921,
+# plan date December 4, showed "accesorios sin revisar" because it fell outside the November-only data).
 MONTH_END = (TODAY.replace(day=28) + dt.timedelta(days=4)).replace(day=1) - dt.timedelta(days=1)
 MON = TODAY - dt.timedelta(days=TODAY.weekday())
 MES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre']
@@ -198,7 +200,8 @@ for r in wip:
     maru = d(c.get('fldHnMdIBYDEdxBX0'))
     xf = d(c.get('fldODhCKQl5k1d4I8'))
     pdate = maru or xf
-    if not pdate or pdate > MONTH_END:
+    has_of = bool((c.get('fld1yOntZ6nlM6Dv8') or '').strip())
+    if not pdate or (pdate > MONTH_END and not has_of):
         continue
     style = c.get('fldOmgxSUkAvWsSjl'); color = sel(c.get('fldS2kAkKZtZwOLfy'))
     start = d(c.get('fldoqvCqeYOq5VTT8'))
