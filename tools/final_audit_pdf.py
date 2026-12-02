@@ -26,7 +26,7 @@ pdfmetrics.registerFont(TTFont('Carlito', FD + 'Carlito-Regular.ttf'))
 pdfmetrics.registerFont(TTFont('Carlito-Bold', FD + 'Carlito-Bold.ttf'))
 pdfmetrics.registerFont(TTFont('DejaVu', '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'))
 
-NAVY = colors.HexColor('#1F3864'); BLUE = colors.HexColor('#2F4F8F'); GREY = colors.HexColor('#E7E6EE')
+NAVY = colors.HexColor('#1F3864'); BLUE = colors.HexColor('#2F4F8F'); GREY = colors.white  # print rule (Maggie, November 30, 2026): no background colors
 LINE = colors.HexColor('#7F7F9F')
 P = ParagraphStyle('p', fontName='Carlito', fontSize=7.5, leading=9)
 PB = ParagraphStyle('pb', parent=P, fontName='Carlito-Bold')
