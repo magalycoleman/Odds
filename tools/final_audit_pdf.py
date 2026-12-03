@@ -22,7 +22,7 @@ import json, math, sys
 from reportlab.lib.pagesizes import letter
 from reportlab.lib import colors
 from reportlab.lib.units import inch
-from reportlab.platypus import (SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Image, PageBreak)
+from reportlab.platypus import (SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Image, PageBreak, CondPageBreak)
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
@@ -202,8 +202,9 @@ def build(spec, out):
         else:
             g = sport_rows(order, None, samp); g = [g[0]] + g[2:]
     st.append(style_grid(Table(g, colWidths=grid_widths(g, W)), len(g)))
-    st.append(PageBreak())
-    # ---------- Page 2: defects
+    # Defect check list follows on page 1 when it fits; new page only when it doesn't (Maggie, December 3, 2026)
+    st.append(Spacer(1, 10)); st.append(CondPageBreak(200))
+    # ---------- Defects
     st.append(p('Defect Check List (please refer to the Defect Classification List)', H2))
     sw = Image(sp['swatch'], width=1.55 * inch, height=1.55 * inch * 299 / 444) if sp.get('swatch') else ''
     rows = [['Code', 'Qty', 'Description of Defects', 'Code', 'Qty', 'Description of Defects', 'Swatch']] + [[''] * 6 + [sw if i == 0 else ''] for i in range(4)]
