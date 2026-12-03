@@ -11,6 +11,12 @@ spec.json keys (all text in English, as printed):
   rn, price, color_code, key ("JAB OPP 07P"), fit_name ("Traditional"),
   poms [[description, tol, {size: spec}]], factory_rep (default Karla Alvarado)
 AQL 2.5 Level II sample from cut_qty; sample per size = ROUNDUP(sample / cut_qty x size cut).
+
+Made ahead of the cut (Maggie, December 2, 2026): leave cut_qty null and cut_by_size empty, and give
+order_by_size {size: n} from PO Sizes. Cut Qty, Inspected Qty, the AQL numbers and both size grids
+print empty (the grids keep the PO's sizes as columns) and are filled when the cut comes in.
+Sport sizes (keys without " x ", e.g. "M Reg", "XL Tall", "2X Big") print as one row of size columns;
+measurement pages then use sizes_spec, the PO sizes as the Block Specs columns (e.g. "M", "XLT", "2X").
 """
 import json, math, sys
 from reportlab.lib.pagesizes import letter
@@ -46,7 +52,16 @@ def aql(n):
 
 
 def p(t, st=P):
-    return Paragraph(str(t) if t is not None else '', st)
+    t = str(t) if t is not None else ''
+    if '&' in t and '&amp;' not in t:
+        t = t.replace('&', '&amp;')
+    return Paragraph(t, st)
+
+
+def grid_widths(g, W):
+    """First column wide enough for its row names (e.g. Order (PO)); the size columns share the rest."""
+    first = 0.8 * inch if any(len(str(r[0])) > 6 for r in g) else W / len(g[0])
+    return [first] + [(W - first) / (len(g[0]) - 1)] * (len(g[0]) - 1)
 
 
 def grid_table(sizes):
@@ -63,6 +78,36 @@ def grid_table(sizes):
         vals = [sizes.get(f'{n} x {s}', '') for n in necks]
         rows.append([s] + vals + [sum(v for v in vals if v != '')])
     rows.append(['Total'] + [sum(sizes.get(f'{n} x {s}', 0) for s in sleeves) for n in necks] + [sum(sizes.values())])
+    return rows
+
+
+SPORT_ORDER = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL', '1X', '2X', '3X', '4X', '5X',
+               'LT', 'XLT', '2XLT', '3XLT', '4XLT', '5XLT', '6XLT']
+
+
+def sport_label(k):
+    """PO Sizes sport key -> Block Specs column: 'M Reg' -> 'M', '2X Big' -> '2X', 'XL Tall' -> 'XLT'."""
+    size, grp = k.rsplit(' ', 1)
+    if grp == 'Tall':
+        return size + 'T'
+    return size
+
+
+def is_dress(sizes):
+    return any(' x ' in k for k in sizes)
+
+
+def sport_rows(order, cut=None, samp=None):
+    cols = sorted(order, key=lambda k: SPORT_ORDER.index(sport_label(k)) if sport_label(k) in SPORT_ORDER else 99)
+    head = ['Size'] + [sport_label(k) for k in cols] + ['Total']
+    rows = [head]
+    for name, d in (('Order (PO)', order), ('Cut', cut), ('Sample', samp)):
+        if d is None:
+            continue
+        if d == 'blank':
+            rows.append([name] + [''] * (len(cols) + 1))
+        else:
+            rows.append([name] + [d.get(k, '') for k in cols] + [sum(d.get(k, 0) for k in cols)])
     return rows
 
 
@@ -93,12 +138,13 @@ def build(spec, out):
     # ---------- Page 1
     st.append(p('FINAL AUDIT REPORT', H1)); st.append(Spacer(1, 6))
     yn = lambda b: f"Yes {XBOX if b else BOX}   No {BOX if b else XBOX}"
-    s, ac, rj = aql(sp['cut_qty'])
+    ahead = not sp.get('cut_qty')
+    s, ac, rj = ('', '', '') if ahead else aql(sp['cut_qty'])
     head = [
         ['Division', sp['division'], 'Main Label', sp['main_label'], 'Fabric Content', sp['fabric_content'], 'Ex-Factory Date', sp['ex_factory']],
         ['Factory', 'Monzini', 'PLM PO #', sp['po'], 'Country of Origin', 'Honduras', 'AQL STD', '2.5 Level II'],
         ['Supplier', 'Threadmark', 'Buyer PO #', sp['buyer_po'], 'Extra Buttons', sp['extra_buttons'], 'Order Qty', f"{sp['order_qty']:,}"],
-        ['Style No', sp['style'], 'OF', sp['of'], 'Labels / Tags', 'See check list', 'Cut Qty', f"{sp['cut_qty']:,}"],
+        ['Style No', sp['style'], 'OF', sp['of'], 'Labels / Tags', 'See check list', 'Cut Qty', ('' if ahead else f"{sp['cut_qty']:,}")],
         ['Color', sp['color'], 'Ship Mode', sp['ship_mode'], 'Garment Wash', yn(sp['garment_wash']), 'Inspected Qty', str(s)],
         ['Fit Block', sp['fit_block'], 'Units per Box', sp['units_per_box'], 'Non Iron', yn(sp['non_iron']), 'Measured Qty', ''],
         ['Fabric Weave', sp['weave'], 'Total # Cartons', str(sp['cartons']), 'Cartons Inspected', '', 'Defects Obs.', ''],
@@ -122,17 +168,40 @@ def build(spec, out):
     t.setStyle(TableStyle([('GRID', (0, 0), (-1, -1), 0.4, LINE), ('BACKGROUND', (0, 0), (0, -1), GREY),
                            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE')]))
     st.append(t)
-    st.append(p('Cut by size (from the PO Distribution)', H2))
-    g = grid_table(sp['cut_by_size']); st.append(style_grid(Table(g, colWidths=[W / len(g[0])] * len(g[0])), len(g)))
+    order = sp.get('order_by_size') or {}
+    cut = sp.get('cut_by_size') or {}
+    sizes_src = cut or order
+    dress = is_dress(sizes_src)
+    if ahead:
+        st.append(p('Cut by size (from the PO Distribution) · fill in when the cut comes in', H2))
+    else:
+        st.append(p('Cut by size (from the PO Distribution)', H2))
+    if dress and not ahead:
+        g = grid_table(cut)
+    elif dress:
+        g = grid_table(order); g = [g[0]] + [[r[0]] + [''] * (len(r) - 1) for r in g[1:]]
+    else:
+        g = sport_rows(order, 'blank' if ahead else cut)
+    st.append(style_grid(Table(g, colWidths=grid_widths(g, W)), len(g)))
     st.append(Spacer(1, 4))
     t = Table([['AQL 2.5 Level II', 'Sample', str(s), 'Accept', str(ac), 'Reject', str(rj)]],
               colWidths=[0.95 * inch, 0.55 * inch, 0.45 * inch, 0.55 * inch, 0.45 * inch, 0.55 * inch, 0.45 * inch], hAlign='LEFT')
     t.setStyle(TableStyle([('FONT', (0, 0), (-1, -1), 'Carlito', 7.5), ('GRID', (0, 0), (-1, -1), 0.4, LINE),
                            ('TEXTCOLOR', (2, 0), (2, 0), BLUE), ('TEXTCOLOR', (4, 0), (4, 0), BLUE), ('TEXTCOLOR', (6, 0), (6, 0), BLUE)]))
     st.append(t)
-    samp = {k: math.ceil(s / sp['cut_qty'] * v) for k, v in sp['cut_by_size'].items() if v}
     st.append(p('Sample to inspect by size', H2))
-    g = grid_table(samp); st.append(style_grid(Table(g, colWidths=[W / len(g[0])] * len(g[0])), len(g)))
+    if ahead:
+        if dress:
+            g = grid_table(order); g = [g[0]] + [[r[0]] + [''] * (len(r) - 1) for r in g[1:]]
+        else:
+            g = sport_rows(order, None, 'blank'); g = [g[0]] + g[2:]
+    else:
+        samp = {k: math.ceil(s / sp['cut_qty'] * v) for k, v in cut.items() if v}
+        if dress:
+            g = grid_table(samp)
+        else:
+            g = sport_rows(order, None, samp); g = [g[0]] + g[2:]
+    st.append(style_grid(Table(g, colWidths=grid_widths(g, W)), len(g)))
     st.append(PageBreak())
     # ---------- Page 2: defects
     st.append(p('Defect Check List (please refer to the Defect Classification List)', H2))
@@ -177,7 +246,10 @@ def build(spec, out):
                            ('BACKGROUND', (0, 0), (0, 0), GREY), ('BACKGROUND', (2, 0), (2, 0), GREY), ('BACKGROUND', (4, 0), (4, 0), GREY)]))
     st.append(t)
     # ---------- Measurement pages: 3 PO sizes (necks) per page
-    necks = sorted({k.split(' x ')[0] for k in sp['cut_by_size']}, key=lambda x: float(x.replace(' 1/2', '.5')))
+    if sp.get('sizes_spec'):
+        necks = list(sp['sizes_spec'])
+    else:
+        necks = sorted({k.split(' x ')[0] for k in sizes_src}, key=lambda x: float(x.replace(' 1/2', '.5')))
     for i in range(0, len(necks), 3):
         grp = necks[i:i + 3]
         st.append(PageBreak())
