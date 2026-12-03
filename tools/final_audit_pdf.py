@@ -226,7 +226,8 @@ def build(spec, out):
         st.append(p(title, H2))
         rows = [[p('Trim'), p('Code'), p('Description'), p('Picture', ParagraphStyle('c', parent=P, alignment=1)), p('OK', ParagraphStyle('c', parent=P, alignment=1))]]
         for it in items:
-            pic = ''
+            # No picture (generic packing materials): print a dash (Maggie, December 3, 2026)
+            pic = p('–', ParagraphStyle('c', parent=P, alignment=1))
             if it.get('picture'):
                 from PIL import Image as PI
                 w, h = PI.open(it['picture']).size; mw, mh = 1.4 * inch, 0.55 * inch
