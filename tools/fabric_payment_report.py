@@ -27,8 +27,9 @@ F = {
     "etaMonzini": "fldKxCzzKZW3B8iQa", "etaPort": "fldljG7WBJkbohQbV", "millInvoice": "fldAXiJWe8614reny",
     # Added December 15, 2026 for Ricardo (average price per yard per invoice): yards and price per yard
     "yards": "fldGZubAuuxQrBqAi", "pricePerYd": "fldmtuPWtlnPMQPo6", "ydsInvoiced": "fldoeZ53ksKba5glO",
-    # Added December 15, 2026 (Maggie, agreed with Isabela): payments count from when the container left (bill of lading)
-    "containerEtd": "fldpRqtcaW0mXSTZN", "millInvoiceDate": "fld9Bb8ZEl8XkCChV",
+    # Added December 15, 2026 (Maggie, agreed with Isabela): payments count from the bill of lading date (Shipped on Board);
+    # no bill of lading yet = Plan (container planned date, then ex-mill)
+    "containerEtd": "fldpRqtcaW0mXSTZN", "millInvoiceDate": "fld9Bb8ZEl8XkCChV", "bolDate": "fldHxHkwMvRJ39aqh",
 }
 
 # Dashboard look (neutral theme): warm gray page, white cards, amber accent, dashboard series colors
@@ -94,7 +95,7 @@ def load(path):
             "etaMonzini": d(lk(g("etaMonzini"))), "etaPort": d(lk(g("etaPort"))), "millInvoice": lk(g("millInvoice")),
             "yards": num(g("yards")), "pricePerYd": num(g("pricePerYd")),
             "qtySource": "Mill invoice" if num(g("ydsInvoiced")) else "Buy Plan",
-            "containerEtd": d(lk(g("containerEtd"))), "millInvoiceDate": d(lk(g("millInvoiceDate"))),
+            "containerEtd": d(lk(g("containerEtd"))), "millInvoiceDate": d(lk(g("millInvoiceDate"))), "bolDate": d(lk(g("bolDate"))),
         })
     return rows
 
@@ -120,7 +121,7 @@ def compute(rows, today):
         t["scheduled"] += a
         t["min"] += p["minAmount"] if p["minAmount"] is not None else a
         t["max"] += p["maxAmount"] if p["maxAmount"] is not None else a
-        if p["actualXmill"] or (p.get("containerEtd") and p["containerEtd"] <= dt.date.today()): on_actual += a
+        if p.get("bolDate"): on_actual += a  # payment start taken from the bill of lading (December 15, 2026)
         key = {"Due date passed": "passed", "Due in 30 days": "next30", "Due in 31–60 days": "next60", "Later": "later"}.get(p["status"])
         if key: t[key] += a; t[key + "Lines"] += 1
     t["actualShare"] = on_actual / t["scheduled"] if t["scheduled"] else 0
@@ -223,7 +224,7 @@ def build_pdf(path, today, t, by_mill, by_month, upcoming, colors, chart_png):
         ("Due in 31 to 60 days", money(t["next60"]), ln(t["next60Lines"]), False, 18),
         ("Due later", money(t["later"]), ln(t["laterLines"]), False, 18),
         ("Due date already passed", money(t["passed"]), ln(t["passedLines"]) + " · check against what was paid", False, 18),
-        ("If mills ship 3% under / over", money(t["min"]) + " – " + money(t["max"]), "{:.0%} of the money is on actual ex-mill dates".format(t["actualShare"]), False, 13),
+        ("If mills ship 3% under / over", money(t["min"]) + " – " + money(t["max"]), "{:.0%} of the money starts on a bill of lading date".format(t["actualShare"]), False, 13),
     ]
     gap = 8; tw = (W - 2 * M - 5 * gap) / 6; th = 70; ty = H - M - 50 - th
     for i, (lbl, val, sub, acc, fs) in enumerate(tiles):
@@ -306,18 +307,16 @@ def arrival(p, today):
 
 
 def ship_basis(p, today):
-    """Where the ship date (payment start) comes from (December 15, 2026)."""
-    c = p.get("containerEtd")
-    if c: return "Container left (bill of lading)" if c <= today else "Container planned to leave"
-    return "Actual ex-mill" if p["actualXmill"] else "Planned"
+    """Source of the ship date (payment start): the bill of lading, or a plan (Magaly, December 15, 2026)."""
+    return "Bill of lading" if p.get("bolDate") else "Plan"
 
 
 def build_xlsx(path, today, rows, t):
     wb = Workbook(); ws = wb.active; ws.title = "Fabric payments"
-    hdr = ["Style | Color", "Mill", "Intent", "Payment terms", "Ship date", "Ship date basis", "Due date",
+    hdr = ["Style | Color", "Mill", "Intent", "Payment terms", "Ship date", "Source", "Due date",
            "Amount (Updated Total)", "Amount -3%", "Amount +3%", "Status",
-           "Fabric arrived (Monzini)", "Estimated arrival", "Estimated arrival basis", "Mill invoice #",
-           "Mill invoice date", "Container left (bill of lading)", "Yards", "Price per yard", "Yards and amount from"]
+           "Fabric arrived (Monzini)", "Estimated arrival", "Source", "Mill invoice #",
+           "Mill invoice date", "Bill of lading date", "Yards", "Price per yard", "Source"]
     ws.append(hdr)
     hf = Font(name="Aptos Display", bold=True); fill = PatternFill("solid", fgColor="EDEDED")
     for cell in ws[1]: cell.font = hf; cell.fill = fill; cell.alignment = Alignment(vertical="center")
@@ -327,7 +326,7 @@ def build_xlsx(path, today, rows, t):
         ws.append([p["style"], p["mill"], p["intent"], p["terms"], p["shipDate"],
                    ship_basis(p, today) if p["shipDate"] else None,
                    p["dueDate"], p["amount"] if p["amount"] is not None else "Pending",
-                   p["minAmount"], p["maxAmount"], p["status"]] + arrival(p, today) + [p["millInvoice"], p["millInvoiceDate"], p["containerEtd"] if p["containerEtd"] and p["containerEtd"] <= today else None, p["yards"], p["pricePerYd"], p["qtySource"]])
+                   p["minAmount"], p["maxAmount"], p["status"]] + arrival(p, today) + [p["millInvoice"], p["millInvoiceDate"], p["bolDate"], p["yards"], p["pricePerYd"], p["qtySource"]])
     last = ws.max_row
     for r in ws.iter_rows(min_row=2, max_row=last):
         for cell in r: cell.font = body
@@ -356,11 +355,11 @@ def build_xlsx(path, today, rows, t):
     ws2.append(["Lines without amount yet", t["pending"]])
     ws2.append([])
     for note in ["Fabric arrived (Monzini): the date the container reached Monzini (ETA Monzini from the forwarder's emails, today or earlier).",
-                 "Estimated arrival: for fabric not in yet, ETA Monzini from the forwarder; if there is none yet, the estimated port arrival (ETA port) - the basis column says which.",
+                 "Estimated arrival: for fabric not in yet, ETA Monzini from the forwarder; if there is none yet, the estimated port arrival (ETA port) - the Source column next to it says which.",
                  "Mill invoice #: the mill's own commercial invoice number (not our PO), read from the mill invoice on the container.",
-                 "Ship date: the date the payment terms count from. Container left (bill of lading) = the date the container sailed, from the forwarder's notice; Container planned to leave = the container has not sailed yet, planned date; before a container is booked, the mill's ex-mill date or the planned date.",
-                 "Mill invoice date: the date printed on the mill's invoice. Container left (bill of lading): the date the container sailed.",
-                 "Yards and amount from: Mill invoice = the yards are the mill invoice yards and the amount is those yards x price per yard; Buy Plan = not invoiced yet, the yards are the yards ordered and the amount is the Buy Plan estimate.",
+                 "Ship date: the date the payment terms count from. Source next to it: Bill of lading = the Shipped on Board date on the bill of lading; Plan = no bill of lading yet, so the planned date (container planned to leave, or before a container is booked, the mill's ex-mill date or the planned ex-mill date).",
+                 "Mill invoice date: the date printed on the mill's invoice. Bill of lading date: the Shipped on Board date printed on the bill of lading.",
+                 "Source (after Price per yard): Mill invoice = the yards are the mill invoice yards and the amount is those yards x price per yard; Buy Plan = not invoiced yet, the yards are the yards ordered and the amount is the Buy Plan estimate.",
                  "Yards: the yards on the mill invoice once the fabric is invoiced (lines with a mill invoice #); before that, the yards ordered (whole yards; the amount on those lines comes from the meters ordered, so yards x price per yard can be a few dollars off).",
                  "Price per yard: the Buy Plan price per meter turned into yards (price per meter / 1.0936). Amount = yards x price per yard, so amount / yards gives the price per yard; some mills round their price per yard to 2 decimals on the invoice, so a line can be a few cents to a few dollars off the invoice."]:
         ws2.append([note])
