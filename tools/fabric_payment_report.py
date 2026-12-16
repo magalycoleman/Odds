@@ -86,7 +86,7 @@ def load(path):
         g = lambda k: c.get(F[k], c.get(k))
         rows.append({
             "id": r["id"], "style": g("style"), "mill": lk(g("mill")), "terms": lk(g("terms")),
-            "intent": lk(g("intent")), "shipDate": d(g("shipDate")), "actualXmill": g("actualXmill"),
+            "intent": lk(g("intent")), "shipDate": d(g("shipDate")), "actualXmill": g("actualXmill") if g("actualXmill") and d(g("actualXmill")) <= dt.date.today() else None,  # an ex-mill date still in the future is a plan, not actual (December 15, 2026)
             "dueDate": d(g("dueDate")), "amount": num(g("amount")),
             "minAmount": num(g("minAmount")), "maxAmount": num(g("maxAmount")),
             "etaMonzini": d(lk(g("etaMonzini"))), "etaPort": d(lk(g("etaPort"))), "millInvoice": lk(g("millInvoice")),
